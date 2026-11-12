@@ -1,5 +1,24 @@
 # Cart service
 
+
+
+![Traffic from DNS to the pod](docs/traffic.svg)
+
+![Infrastructure availability, scale, and failure](docs/platform.svg)
+
+![DevSecOps pipeline](docs/pipeline.svg)
+
+
+This service listens on port 8003. The cart is in Redis. There is no SQL migration. A cart change is a new image only.
+
+## How to verify this service
+
+1. Open a pull request. Gitleaks, tests, Helm lint, the repository scan, and the image scan must be green. The image is not pushed.
+2. Merge to `main`. The pipeline scans again, writes the SBOM, pushes `shopsphere-cart-service`, signs it, and updates only `values/dev.yaml`.
+3. In Argo CD at `https://argocd.dev.infralabx.space`, the dev application syncs. After Argo syncs, the cart pods are Ready and Redis still answers from the secret `shopsphere/<env>/cart-service`.
+4. QA, UAT, pre-prod, and prod move only by a pull request in shopsphere-gitops. Prod still needs a person to press Sync.
+
+Account numbers in these pictures are masked. Non-prod ends in 7726. Prod ends in 6823. Management ends in 5105.
 The cart service holds the shopper's current cart in Redis. It is a Node.js service and listens on port 8003. The cart expires after seven days.
 
 
