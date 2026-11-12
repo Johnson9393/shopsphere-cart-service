@@ -20,7 +20,7 @@ This service listens on port 8003. The cart is in Redis. There is no SQL migrati
 
 Account numbers in these pictures are masked. Non-prod ends in 7726. Prod ends in 6823. Management ends in 5105.
 
-Every environment in both accounts has the same shape. ECR images and the private image bucket are copied to `us-west-1` as well as across accounts. Database, Redis, queue, and JWT passwords rotate every 30 days through a Lambda in that environment. The shop does not accept file uploads, so there is no virus-scanning function.
+Every environment in both accounts has the same shape. ECR images and the private image bucket are copied to `us-west-1` as well as across accounts. Database, Redis, queue, and JWT passwords rotate every 7 days through a Lambda in that environment. The shop does not accept file uploads, so there is no virus-scanning function.
 
 The cart service holds the shopper's current cart in Redis. It is a Node.js service and listens on port 8003. The cart expires after seven days.
 
