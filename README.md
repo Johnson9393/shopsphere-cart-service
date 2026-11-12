@@ -1,4 +1,37 @@
-# Cart Service
+# Cart service
+
+The cart service holds the shopper's current cart in Redis. It is a Node.js service and listens on port 8003. The cart expires after seven days.
+
+## Where it sits
+
+```mermaid
+flowchart LR
+  browser[Browser] --> gw[api-gateway]
+  gw -->|/api/cart| cart[cart-service:8003]
+  cart --> redis[ElastiCache Redis]
+  cart --> product[product-service]
+```
+
+1. The browser calls `/api/cart` with the JWT from the user service.
+2. The gateway rewrites the path to `/api/v1/cart` and proxies to port 8003.
+3. The service checks the token, checks the product, and stores the cart in the environment's Redis.
+4. Redis is Multi-AZ. It is not part of the Aurora Global Database, so a regional failover rebuilds it empty.
+
+## How this service is released
+
+The service repository holds the code, the Dockerfile, and the Helm chart. GitHub Actions is CI only.
+
+1. A pull request runs secret scanning, tests, Helm lint, and an image build. Trivy scans that image. The image is not pushed.
+2. A merge to `main` builds again, scans again, and pushes one tag to the dev ECR repository `dev-shopsphere-cart-service`.
+3. The same workflow updates only `cart-service/values/dev.yaml` in [shopsphere-gitops](https://github.com/Johnson9393/shopsphere-gitops). The write uses a short-lived GitHub App token.
+4. Argo CD in the dev cluster sees the new tag and syncs. QA, UAT, pre-prod, and prod do not change until a pull request in the GitOps repository copies that tag into the value file for that environment.
+5. `@Johnson9393/qa-team` owns the QA and UAT value files. `@Johnson9393/release-team` owns pre-prod and prod. Prod does not sync itself. A person presses Sync in Argo CD.
+
+The chart runs at least two replicas, spreads them across Availability Zones, keeps one pod available during a voluntary disruption, and scales up to six replicas when CPU stays above 70 percent.
+
+Dev, QA, and UAT pull from the non-prod account registry. Pre-prod and prod value files name the registry in the prod account. The platform repository is [shopsphere-infra](https://github.com/Johnson9393/shopsphere-infra).
+
+## Service reference
 
 A RESTful API service for shopping cart management built with Node.js, Express, and Redis.
 
