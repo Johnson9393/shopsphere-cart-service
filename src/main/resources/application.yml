@@ -9,3 +9,7 @@ shopsphere:
     replication-group-id: ${REDIS_REPLICATION_GROUP_ID:}
     tls: ${REDIS_TLS:false}
     region: ${AWS_REGION:us-east-1}
+
+logging:
+  pattern:
+    level: "trace_id=%mdc{trace_id} span_id=%mdc{span_id} %5p"
