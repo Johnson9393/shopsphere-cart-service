@@ -20,7 +20,7 @@ This service listens on port 8003. The cart is in Redis. There is no SQL migrati
 
 Account numbers in these pictures are masked. Non-prod ends in 7726. Prod ends in 6823. Management ends in 5105.
 
-Every environment in both accounts has the same shape. ECR images and the private image bucket are copied to `us-west-1` as well as across accounts. Database, Redis, queue, and JWT passwords rotate every 7 days through a Lambda in that environment. The shop does not accept file uploads, so there is no virus-scanning function.
+Every environment in both accounts has the same shape. ECR images and the private image bucket are copied to `us-west-1` as well as across accounts. The database password, the queue password, and the JWT are created by a Lambda in that account and stored in Secrets Manager. Terraform keeps the secret name. External Secrets mounts the value into the pod. Redis uses IAM authentication: the cart pod signs a 15-minute token and no Redis password is stored. The Lambda rotates those passwords every 7 days. The shop does not accept file uploads, so there is no virus-scanning function.
 
 The cart service holds the shopper's current cart in Redis. It is a Node.js service and listens on port 8003. The cart expires after seven days.
 
@@ -207,11 +207,15 @@ Create a `.env` file in the service root:
 PORT=8003
 NODE_ENV=development
 
-# Redis
+# Redis. Leave REDIS_IAM_AUTH unset for local Redis.
 REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_PASSWORD=
 REDIS_DB=0
+# REDIS_IAM_AUTH=true
+# REDIS_USERNAME=dev-shopsphere-cart
+# REDIS_REPLICATION_GROUP_ID=dev-shopsphere
+# AWS_REGION=us-east-1
 
 # Product Service
 PRODUCT_SERVICE_URL=http://localhost:8001

@@ -5,3 +5,7 @@ replicaCount: 2
 service:
   port: 8003
 containerPort: 8003
+projectName: shopsphere
+environment: dev
+awsRegion: us-east-1
+secretStore: shopsphere

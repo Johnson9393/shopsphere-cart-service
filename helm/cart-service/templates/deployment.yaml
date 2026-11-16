@@ -21,9 +21,37 @@ spec:
           labelSelector:
             matchLabels:
               app: {{ include "app.name" . }}
+      serviceAccountName: cart-service
       containers:
         - name: {{ include "app.name" . }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          env:
+            - name: REDIS_IAM_AUTH
+              value: "true"
+            - name: REDIS_TLS
+              value: "true"
+            - name: AWS_REGION
+              value: {{ .Values.awsRegion | quote }}
+            - name: REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: cart-redis
+                  key: REDIS_HOST
+            - name: REDIS_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: cart-redis
+                  key: REDIS_PORT
+            - name: REDIS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: cart-redis
+                  key: REDIS_USERNAME
+            - name: REDIS_REPLICATION_GROUP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: cart-redis
+                  key: REDIS_REPLICATION_GROUP_ID
           ports:
             - containerPort: {{ .Values.containerPort }}
           readinessProbe:

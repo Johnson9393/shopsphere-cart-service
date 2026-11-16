@@ -1,7 +1,25 @@
 const redis = require('redis');
 const logger = require('../utils/logger');
+const { createIamAuthToken } = require('./elasticache-iam');
 
-const redisTlsEnabled = process.env.REDIS_TLS === 'true' || process.env.REDIS_TLS === '1';
+const iamAuth = process.env.REDIS_IAM_AUTH === 'true' || process.env.REDIS_IAM_AUTH === '1';
+const redisTlsEnabled = iamAuth || process.env.REDIS_TLS === 'true' || process.env.REDIS_TLS === '1';
+
+let redisClient;
+let refreshTimer;
+
+async function applyIamToken() {
+  const username = process.env.REDIS_USERNAME;
+  const replicationGroupId = process.env.REDIS_REPLICATION_GROUP_ID;
+  const region = process.env.AWS_REGION || 'us-east-1';
+
+  if (!username || !replicationGroupId) {
+    throw new Error('REDIS_USERNAME and REDIS_REPLICATION_GROUP_ID are required for ElastiCache IAM authentication');
+  }
+
+  redisClient.options.username = username;
+  redisClient.options.password = await createIamAuthToken({ username, replicationGroupId, region });
+}
 
 const redisConfig = {
   socket: {
@@ -14,26 +32,28 @@ const redisConfig = {
         logger.error('Redis max reconnection attempts reached');
         return new Error('Max reconnection attempts reached');
       }
-      const delay = Math.min(retries * 100, 3000);
+      if (iamAuth) {
+        applyIamToken().catch((error) => {
+          logger.error('Failed to refresh the ElastiCache IAM token', { error: error.message });
+        });
+      }
+      const delay = Math.max(iamAuth ? 1500 : 0, Math.min(retries * 100, 3000));
       logger.info(`Redis reconnecting in ${delay}ms...`);
       return delay;
     }
   }
 };
 
-// Add password if configured
-if (process.env.REDIS_PASSWORD) {
+if (!iamAuth && process.env.REDIS_PASSWORD) {
   redisConfig.password = process.env.REDIS_PASSWORD;
 }
 
-// Add database selection if configured
 if (process.env.REDIS_DB) {
   redisConfig.database = parseInt(process.env.REDIS_DB, 10);
 }
 
-const redisClient = redis.createClient(redisConfig);
+redisClient = redis.createClient(redisConfig);
 
-// Error handling
 redisClient.on('error', (err) => {
   logger.error('Redis Client Error', { error: err.message });
 });
@@ -52,6 +72,15 @@ redisClient.on('reconnecting', () => {
 
 const connectRedis = async () => {
   try {
+    if (iamAuth) {
+      await applyIamToken();
+      refreshTimer = setInterval(() => {
+        applyIamToken().catch((error) => {
+          logger.error('Failed to refresh the ElastiCache IAM token', { error: error.message });
+        });
+      }, 10 * 60 * 1000);
+      refreshTimer.unref();
+    }
     await redisClient.connect();
     logger.info('Successfully connected to Redis');
   } catch (error) {
